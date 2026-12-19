@@ -42,7 +42,7 @@ Desired performance: **low EVM** (small error relative to the ideal constellatio
 
 A balun converts an unbalanced RF feed to balanced differential excitation if needed. Select a balun and matching network for the actual complex differential impedance, operating band, insertion loss and balance. Input impedance is frequency dependent; multiple input paths may require band-specific networks. Verify S-parameters, return loss, insertion loss and noise figure with the chosen reference impedance.
 
-![Receiver measurement setup](images/image6.jpg)
+The [original annotated receiver gain diagram](images/image6.jpg) is retained for historical reference. The corrected stage-by-stage diagram appears below.
 
 ## Receiver budget (analytical example, not a measurement)
 
@@ -58,9 +58,23 @@ Boltzmann constant k = 1.380649 × 10⁻²³ J/K. At 290 K, kT ≈ −173.975 dB
 
 The −98 dBm figure corresponds to an input SNR of 0 dB, not guaranteed receiver sensitivity. Actual required SNR depends on modulation, coding, BER/BLER target, demodulator and implementation loss. Use equivalent noise bandwidth, not necessarily nominal channel width.
 
-![Original noise formula illustration](images/image7.png)
+The [original noise equation image](images/image7.png) gives input-referred noise only; required demodulation SNR must be added for sensitivity.
 
 ### Illustrative gain budget from workshop notes
+
+![Corrected stage-by-stage receiver signal budget](images/receiver_gain_budget_corrected.svg)
+
+The original annotations add gains arithmetically correctly (−98 → −77 → −52 → −52 → −28 dBm), but use input-referred noise as if it were a detectable signal and continue the dBm labels through digital filters. The corrected example uses a signal 10 dB above the receiver noise floor and stops analog-equivalent dBm at the ADC. The I/Q paths are represented jointly, not as independent copies of the same input RF power.
+
+| Analog reference plane | Cumulative gain | Example signal | Input-noise equivalent |
+|---|---:|---:|---:|
+| RX input | 0 dB | −87.965 dBm | −97.965 dBm |
+| LNA output | 21 dB | −66.965 dBm | −76.965 dBm |
+| Mixer output | 46 dB | −41.965 dBm | −51.965 dBm |
+| TIA output | 46 dB | −41.965 dBm | −51.965 dBm |
+| LPF output / ADC input | 70 dB | −17.965 dBm | −27.965 dBm |
+
+The noise column is an equivalent budget propagated from **total receiver NF**, not the actual physical noise measured at intermediate nodes; stage-specific noise figures and bandwidths are needed for that calculation.
 
 | Stage | Gain (dB) |
 |---|---:|
