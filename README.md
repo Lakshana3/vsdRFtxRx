@@ -1,150 +1,92 @@
-# Direct conversion wideband RF transceiver
+# Direct-conversion wideband RF transceiver — system specification study
 
-> **Scope:** System-level RF learning notes and block diagrams; no transistor-level schematic, netlist or reproducible RF simulation is included.
+This workshop repository contains system-level learning notes, block diagrams and an analytical receiver budget. The architecture resembles the Analog Devices AD9361 RF transceiver and is used as a reference architecture, not a claim of designing or measuring that commercial IC. No transistor-level circuit, RF simulation or hardware measurement is included.
 
-Direct conversion wideband RF transceiver is a system which does transmission and reception of a wide range of RF signals from/to baseband signals using single frequency conversion(no IF involved).
+## Architecture
+A zero-IF transceiver changes between RF and complex I/Q baseband in one conversion stage. DC offset, LO leakage, flicker noise, even-order distortion and I/Q imbalance require calibration or careful circuit design. I/Q paths preserve complex modulation; frequency translation is not necessarily ideal in amplitude or phase.
 
-Since the direct conversion system has few disadvantages like DC offset, second order distortion and IQ channel mismatch, we need to have self calibration mechanisms in the transceiver to suppress the effects of these disadvantages. Despite these disadvantages the reason we go for the direct conversion system is because it has a simpler design. 
+TDD alternates transmit and receive time slots; FDD can transmit and receive simultaneously on separate frequencies with adequate isolation. Independent TX and RX RF synthesizers can provide different LO frequencies; same-direction channels may share a synthesizer. A separate baseband clock PLL sets converter/filter sample rates.
 
-This transceiver can have multiple channels for RX and TX which can operate simultaneously in TDD or FDD modes. 
+![Transceiver overview](images/image2.png)
 
+## Digital interface and gain control
 
+The reference device supports parallel CMOS and LVDS interfaces. Select the mode based on supported pin mapping, data rate, board signal integrity, timing and voltage levels, not solely on converter drive strength. I/Q data are 12-bit signed samples; a six-pair DDR interface can transfer a 12-bit word across two edges in the appropriate LVDS mode. Check the device-specific timing and framing configuration.
 
-![alt_text](images/image2.png "image_tooltip")
+Receiver AGC chooses a gain index to keep the ADC/baseband level within a useful range while avoiding clipping and preserving sensitivity. It does not independently set every block to maximum gain, and TX power/attenuation control is separate from RX AGC.
 
+## Direct-conversion transmitter
 
+Desired performance: **low EVM** (small error relative to the ideal constellation), low noise, good spectral purity and adequate output power.
 
-## LO generation
+- Digital I/Q → programmable FIR (up to 128 taps and optional interpolation) → interpolation filters → 12-bit I/Q DACs.
+- Analog reconstruction LPFs suppress sampling images; quadrature upconversion translates complex baseband to RF.
+- Programmable TX attenuation adjusts output power; attenuation is not inherently an SNR improvement or impedance-matching mechanism.
+- An external PA may be required to reach the desired transmitted power. Linearity, output matching, thermal limits and spectral masks must be considered.
 
-We also need to have independent local oscillators for RX and TX to operate them simultaneously. The local oscillator generation is done using a fractional N synthesizer to generate the necessary sampling rates with low phase noise for the RF path and Baseband path in RX and TX channels. The channels in RX and TX can share the same frequency synthesizer. 
+## Direct-conversion receiver
 
+![Receiver diagram](images/image1.jpg)
 
-## Digital Interface
+- Differential RF input ports and input selection MUX support multiple RF sources/diversity.
+- LNA supplies low-noise gain; noise figure, gain, linearity and input match are important.
+- Quadrature LO and mixers downconvert RF to I and Q near DC. Conversion gain, I/Q mismatch, LO leakage and mixer nonlinearities must be characterized.
+- TIA converts mixer current to voltage and provides baseband filtering; bandwidth can reduce out-of-band blockers after downconversion, but cannot undo earlier-stage compression/intermodulation.
+- Programmable analog low-pass filters limit out-of-band signals and aliasing; I/Q sigma-delta ADCs digitize the paths.
+- Digital half-band decimation filters and programmable FIR select the output rate, channel response and equalization. Decimation reduces sample rate; the filter must suppress aliasing before downsampling.
+- Digital gain scales samples, not analog input power. It does not recover SNR lost before the ADC.
 
-To communicate between the RF transceiver and the baseband processor we use a CMOS/LVDS digital interface. If the drive strength at data converter output is high enough you can use CMOS mode(12-bit single ended parallel output) else you can use LVDS(low voltage differential signalling - 6-bit differential ended parallel output) mode. 
+![Receiver characterization diagram](images/image3.jpg)
 
+## Impedance matching
 
-## AGC
+A balun converts an unbalanced RF feed to balanced differential excitation if needed. Select a balun and matching network for the actual complex differential impedance, operating band, insertion loss and balance. Input impedance is frequency dependent; multiple input paths may require band-specific networks. Verify S-parameters, return loss, insertion loss and noise figure with the chosen reference impedance.
 
-Each block’s gain in the RX and TX path like LNA, Mixer, TIA, LPF, GAIN and FIR is controlled by the AGC(Automatic Gain Control). It is used to maintain a constant amplified output signal despite variations in the input signal. 
+![Receiver measurement setup](images/image6.jpg)
 
+## Receiver budget (analytical example, not a measurement)
 
-# Direct conversion RF transmitter
+Assumptions: center frequency 2.4 GHz, equivalent noise bandwidth 20 MHz, T = 290 K, receiver NF = 3 dB. These are illustrative inputs, not a verified LTE band configuration or measured AD9361 performance.
 
-The main characteristics of RF transmitters is to have high transmit EVM(Error vector magnitude - modulation accuracy) and low noise. 
+Boltzmann constant k = 1.380649 × 10⁻²³ J/K. At 290 K, kT ≈ −173.975 dBm/Hz.
 
-_BB Transmitter section (I/P is 12 bit digital data from BBP in I-Q format)_
+| Quantity | Calculation | Result |
+|---|---|---:|
+| Thermal noise over 20 MHz | 10 log10(kTB / 1 mW) | −100.965 dBm |
+| Input-referred receiver noise | thermal noise + NF | −97.965 dBm |
+| Example sensitivity, assumed required SNR 10 dB | input-referred noise + SNR | −87.965 dBm |
 
+The −98 dBm figure corresponds to an input SNR of 0 dB, not guaranteed receiver sensitivity. Actual required SNR depends on modulation, coding, BER/BLER target, demodulator and implementation loss. Use equivalent noise bandwidth, not necessarily nominal channel width.
 
+![Original noise formula illustration](images/image7.png)
 
-*   Programmable 128 tap FIR filter with interpolation options (interpolation factor - 1/2/4)
-*   3 Half band digital interpolation filters - provides additional filtering & data rate interpolation
-*   12-bit DAC with adjustable sample rates - O/P is I and Q channels
+### Illustrative gain budget from workshop notes
 
-_RF Transmitter section (Upconversion)_
+| Stage | Gain (dB) |
+|---|---:|
+| LNA | 21 |
+| Mixer | 25 |
+| TIA | 0 |
+| Analog LPF | 24 |
+| **Total nominal analog gain** | **70** |
+| Digital VGA | 0 |
+| FIR (fixed +6 dB, programmable −6 dB) | 0 |
 
+The original −28 dBm estimate is the approximate **analog-equivalent output** of the input-referred noise level plus the assumed compatible 70 dB gain. It is not power at a CMOS/LVDS digital port. A real voltage/current conversion chain needs impedance and reference-plane definitions; ADC output is described in codes or dBFS given its full-scale range. These individual gain settings are illustrative notes, not a validated device gain-table configuration. ADC headroom, compression, blockers, quantization noise and Friis cascade noise figure must be checked. High first-stage gain can suppress later-stage noise but may overdrive later blocks.
 
+Recalculate the example using `python3 receiver_budget.py --self-test` (standard library only).
 
-*   2 programmable analog LPFs - to remove sampling noise (has programmable fc)
-*   RF mixer - combine I and Q signals and modulate them on carrier frequency
-*   Attenuator - to optimize SNR of signal and to improve impedance match at TX
-*   Power amplifier - converts a low-power RF signal into a higher power signal before transmission.
+## Verification still required
 
+- Establish operating bands, channel bandwidths, modulation, duplex mode, sensitivity/BER/BLER, gain, NF, IIP2/IIP3, compression, LO phase noise and TX EVM/ACLR requirements.
+- Define per-block gain, NF, linearity, reference impedance and headroom, then calculate cascaded NF and blocker/compression budgets.
+- Validate converter sample rates, digital filter response and interface timing.
+- Simulate and/or measure RF performance; no measured specifications are claimed here.
 
-# Direct conversion RF receiver
+## References
+- [Analog Devices AD9361 datasheet](https://www.analog.com/media/en/technical-documentation/data-sheets/ad9361.pdf)
+- [AD9361 system reference overview](https://wiki.analog.com/resources/eval/user-guides/ad9361)
+- [Analog Devices: Improving Receiver Sensitivity with External LNA](https://www.analog.com/en/resources/technical-articles/2022/07/16/08/01/improving-receiver-sensitivity-with-external-lna.html)
 
-
-
-![alt_text](images/image1.jpg "image_tooltip")
-
-
-_RF Receiver section (I/P is RF analog signal)_
-
-
-
-*   RxA, RxB, RxC differential amplifiers - converts differential signals to single ended output signal for further processing.
-*   I/P MUX - used in a diversity system.
-*   LNA - Used to amplify a very low-power signal without significantly degrading its SNR  for further processing | Important characteristics are low NF and high gain
-*   Phase splitter - to produce in-phase and quadrature signals of the RF LO frequency. 
-*   RF Mixer - downconversion mixer - performs frequency translation by mixing LO frequency and RF signal frequency without modifying the phase and amplitude of the signals.
-*   TIA - (Single pole LPF) - Sometimes we can have a high frequency blocker signal in the neighbouring band along with the desired band of frequencies. These signals would be amplified in the LNA stage. This can cause distortion and produce different IIP3 values. So to reduce the blocker signals and maintain linearity, these large signal levels are reduced using TIA. 
-
-_BB Receiver section_
-
-
-
-*   Programmable 3rd order butterworth analog LPF - Anti-aliasing filters + passes only downconverted LF signals + reduces adjacent channel interference - helps in RF interferer signal reduction
-*   12 bit 3rd order continuous sigma-delta high resolution ADC - has adjustable sample rates 
-*   3 Half band filters - digital decimation filters - reduces the maximum bandwidth of sampled data by a factor of 2 - can be bypassed - can vary decimation factor to generate correct data rate
-*   Variable Gain amplifier - boosts signal level using AGC
-*   Programmable 128-tap FIR filter - used for filtering, equalization, and optional additional decimation - can be bypassed | has LPF - removes quantization noise generated by ADC
-*   Outputs sampling rate desired by the BBP
-
-
-# Receiver Characterization
-
-
-
-![alt_text](images/image3.jpg "image_tooltip")
-
-
-In our receiver, we would use a single ended to differential ended balun because the feed line from the antenna might be an unbalanced line like a coax cable. 
-
-The balun used should match with the differential input impedance of the receiver. So use a matched network to achieve maximum power transfer. The differential input impedance of the receiver varies with frequency so make sure that the balun used operates in the desired frequency range(narrow band). 
-
-If you want your receiver to operate in a wide range of frequencies, you can configure frequency range for different inputs and use the specific baluns for them. 
-
-
-
-![alt_text](images/image6.jpg "image_tooltip")
-
-
-**Calculation of Minimum detectable signal(MDS) at RX input:**
-
-
-
-![alt_text](images/image7.png "image_tooltip")
-
-
-T = Temperature in Kelvin
-
-k = Boltzmann's constant (−228 dBW/(K·Hz))
-
-If the system temperature is 290 K, then the effective noise power is 10*Log10(kT/1mW) = -174 dBm.
-
-Input RF signal = LTE 20 MHz 2.4 GHz
-
-Bandwidth = 20 MHz
-
-Noise Figure of RF receiver = 3 dB
-
-So MDS (dB) = -174 dBm + 3 dB + 10 log (20 x 10^6) = -98 dBm (Approx)
-
-I have configured the RF blocks to have maximum gain from AGC:
-
-
-
-1. Analog Gain
-    1. LNA = 21 dB (Programmable gain values = 3/14/17/21)
-    2. Mixer = 25 dB (Programmable gain values = 0,3,9,14,15...25)
-    3. TIA = 0 dB (Programmable gain values = -6/0)
-    4. LPF = 24 dB (Programmable gain values = 0,1,2,...24)
-2. Digital Gain
-    1. Gain = 0 dB (Programmable gain values = 0,1,2,...31)
-    2. FIR = -6 dB (Programmable gain values = -12/-6/0/6 | Fixed gain value = 6dB | Total gain = +6dB + (-6dB) = +0dB)
-
-The final input power to CMOS digital interface is approximately -28 dBm.
-
-The digital gain does not increase SNR. Sacrificing analog gain will decrease performance of the system. But also note that the signal power received by BBP should be a nominal value.
-
-
-# Future work
-
-Characterization of other blocks in the receiver. 
-
-
-# Acknowledgments
-
-
-
-*   [Kunal Ghosh](mailto:kunalghosh@gmail.com), Co-founder, VSD Corp. Pvt. Ltd.
+## Acknowledgment
+Kunal Ghosh, VSD Corp. Pvt. Ltd. — workshop guidance. Original diagrams and workshop notes retained in repository history; analytical corrections added December 2026.
