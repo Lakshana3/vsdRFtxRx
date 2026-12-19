@@ -1,5 +1,7 @@
 # Direct conversion wideband RF transceiver
 
+> **Scope:** System-level RF learning notes and block diagrams; no transistor-level schematic, netlist or reproducible RF simulation is included.
+
 Direct conversion wideband RF transceiver is a system which does transmission and reception of a wide range of RF signals from/to baseband signals using single frequency conversion(no IF involved).
 
 Since the direct conversion system has few disadvantages like DC offset, second order distortion and IQ channel mismatch, we need to have self calibration mechanisms in the transceiver to suppress the effects of these disadvantages. Despite these disadvantages the reason we go for the direct conversion system is because it has a simpler design. 
