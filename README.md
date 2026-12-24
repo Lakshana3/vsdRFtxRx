@@ -1,6 +1,18 @@
-# Direct-conversion wideband RF transceiver — system specification study
+# Direct-conversion RF transceiver — System-level design
 
-This workshop repository contains system-level learning notes, block diagrams and an analytical receiver budget. The architecture resembles the Analog Devices AD9361 RF transceiver and is used as a reference architecture, not a claim of designing or measuring that commercial IC. No transistor-level circuit, RF simulation or hardware measurement is included.
+During my IP Design Specialist internship at VLSI System Design (2021), I worked on the block-level specification of a direct-conversion wideband RF transceiver.
+
+My work involved studying transmitter and receiver architectures, analyzing signal flow through RF and baseband stages, and calculating receiver gain and noise budgets.
+
+## Technical focus
+
+- Receiver architecture: LNA, quadrature mixers, TIA, low-pass filters and ADC.
+- Transmitter architecture: DAC, reconstruction filters and quadrature upconversion.
+- RF fundamentals: impedance matching, baluns, AGC and I/Q signal paths.
+- Receiver noise and gain budgeting, including thermal noise, noise figure and sensitivity calculations.
+- Digital baseband: FIR filtering, interpolation and decimation.
+
+The Analog Devices AD9361 served as a reference architecture. The work is a system-level specification and analytical study, not a transistor-level implementation or measured RF transceiver.
 
 ## Architecture
 A zero-IF transceiver changes between RF and complex I/Q baseband in one conversion stage. DC offset, LO leakage, flicker noise, even-order distortion and I/Q imbalance require calibration or careful circuit design. I/Q paths preserve complex modulation; frequency translation is not necessarily ideal in amplitude or phase.
